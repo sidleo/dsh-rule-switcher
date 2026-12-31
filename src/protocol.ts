@@ -28,6 +28,7 @@ export interface SessionRecord {
 export interface SettingsRecord {
   seeded: boolean
   defaultPresetId: string | null
+  builtinVersion?: number
 }
 
 export interface PublicRule {

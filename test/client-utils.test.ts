@@ -19,12 +19,12 @@ test('unknown error codes fall back to the localized generic message', () => {
 test('built-in restore conflicts name the custom rule or preset', () => {
   const en = translator('en')
   const zh = translator('zh')
-  const ruleError = new ApiError('builtin_conflict', 409, 'title', '发散探索')
+  const ruleError = new ApiError('builtin_conflict', 409, 'title', '写作风格与受众')
   assert.equal(
     errorText(en, ruleError),
-    'A custom rule named “发散探索” uses a built-in title. Rename that custom rule first.',
+    'A custom rule named “写作风格与受众” uses a built-in title. Rename that custom rule first.',
   )
-  assert.match(errorText(zh, ruleError), /内置规则名称「发散探索」已被自定义规则占用/)
+  assert.match(errorText(zh, ruleError), /内置规则名称「写作风格与受众」已被自定义规则占用/)
   const presetError = new ApiError('builtin_conflict', 409, 'name', '我的组合')
   assert.match(errorText(en, presetError), /custom preset named “我的组合”/)
   assert.match(errorText(zh, presetError), /内置组合名称「我的组合」已被自定义组合占用/)

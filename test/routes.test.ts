@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PassThrough } from 'node:stream'
+import { BUILTIN_RULES } from '../src/builtins'
 import { createWebHandlers, dispatchAction, isOwnerPeer, sessionInfoOf } from '../src/routes'
 import { createStore } from './helpers'
 import type { SessionLike } from '../src/routes'
@@ -57,19 +58,19 @@ test('only the owner peer passes the authorization check', () => {
 test('dispatch applies session rule sets and presets', async () => {
   const { store } = await createStore()
   const state = store.getState()
-  const diverge = state.rules.find((rule) => rule.title === '发散探索')!
+  const writing = state.rules.find((rule) => rule.title === '写作风格与受众')!
   const updated = await dispatchAction(store, {
     action: 'set-session-rules',
     sessionId: 'session-1',
-    ruleIds: [diverge.id],
+    ruleIds: [writing.id],
   }, getSession)
-  assert.deepEqual(updated.session?.ruleIds, [diverge.id])
+  assert.deepEqual(updated.session?.ruleIds, [writing.id])
   const applied = await dispatchAction(store, {
     action: 'apply-preset-to-session',
     sessionId: 'session-1',
-    presetId: 'builtin-explain',
+    presetId: 'builtin-stage-delivery',
   }, getSession)
-  assert.equal(applied.session?.presetId, 'builtin-explain')
+  assert.equal(applied.session?.presetId, 'builtin-stage-delivery')
   const cleared = await dispatchAction(store, {
     action: 'apply-preset-to-session',
     sessionId: 'session-1',
@@ -90,12 +91,12 @@ test('dispatch manages rules, presets, defaults and saved session presets', asyn
   assert.ok(preset)
   const defaulted = await dispatchAction(store, { action: 'set-default', presetId: preset.id }, getSession)
   assert.equal(defaulted.defaultPresetId, preset.id)
-  await dispatchAction(store, { action: 'apply-preset-to-session', sessionId: 'session-1', presetId: 'builtin-explore' }, getSession)
+  await dispatchAction(store, { action: 'apply-preset-to-session', sessionId: 'session-1', presetId: 'builtin-stage-writing' }, getSession)
   const saved = await dispatchAction(store, { action: 'save-session-preset', sessionId: 'session-1', name: '会话组合' }, getSession)
   const savedPreset = saved.presets.find((item) => item.name === '会话组合')
   assert.ok(savedPreset)
   assert.deepEqual(saved.session?.ruleIds, savedPreset.ruleIds)
-  assert.equal(saved.session?.presetId, 'builtin-explore')
+  assert.equal(saved.session?.presetId, 'builtin-stage-writing')
   const deleted = await dispatchAction(store, { action: 'delete-preset', id: preset.id }, getSession)
   assert.equal(deleted.defaultPresetId, null)
   assert.ok(deleted.rules.some((item) => item.id === rule.id))
@@ -105,12 +106,13 @@ test('dispatch manages rules, presets, defaults and saved session presets', asyn
 
 test('dispatch restores built-ins and rejects invalid requests', async () => {
   const { store } = await createStore()
-  await store.updateRule('builtin-diverge', { title: '改过', body: '改过' })
+  const first = BUILTIN_RULES[0]!
+  await store.updateRule(first.id, { title: '改过', body: '改过' })
   const restored = await dispatchAction(store, { action: 'restore-builtins' }, getSession)
-  assert.equal(restored.rules.find((rule) => rule.id === 'builtin-diverge')?.title, '发散探索')
+  assert.equal(restored.rules.find((rule) => rule.id === first.id)?.title, first.title)
   await rejectsWithCode(dispatchAction(store, { action: 'unknown-action' }, getSession), 'invalid_action')
   await rejectsWithCode(dispatchAction(store, null, getSession), 'invalid_request')
-  await rejectsWithCode(dispatchAction(store, { action: 'create-rule', title: '发散探索', body: 'x' }, getSession), 'duplicate_rule_title')
+  await rejectsWithCode(dispatchAction(store, { action: 'create-rule', title: first.title, body: 'x' }, getSession), 'duplicate_rule_title')
   await rejectsWithCode(dispatchAction(store, { action: 'set-default', presetId: 'missing' }, getSession), 'preset_not_found')
   await rejectsWithCode(dispatchAction(store, { action: 'set-session-rules', sessionId: 'missing', ruleIds: [] }, getSession), 'session_not_found')
   await rejectsWithCode(dispatchAction(store, { action: 'set-session-rules', sessionId: 'session-1', ruleIds: ['missing'] }, getSession), 'rule_not_found')
@@ -167,8 +169,9 @@ test('action route parses JSON, reports errors and persists changes', async () =
 
 test('restore conflict responses carry the conflicting custom name', async () => {
   const { store } = await createStore()
-  await store.deleteRule('builtin-diverge')
-  await store.createRule({ title: '发散探索', body: 'custom rule' })
+  const first = BUILTIN_RULES[0]!
+  await store.deleteRule(first.id)
+  await store.createRule({ title: first.title, body: 'custom rule' })
   const handlers = createWebHandlers({ store, getSession })
   const response = new FakeResponse()
   await handlers.action(
@@ -180,5 +183,5 @@ test('restore conflict responses carry the conflicting custom name', async () =>
   const parsed = JSON.parse(response.body)
   assert.equal(parsed.error.code, 'builtin_conflict')
   assert.equal(parsed.error.field, 'title')
-  assert.equal(parsed.error.value, '发散探索')
+  assert.equal(parsed.error.value, first.title)
 })

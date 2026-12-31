@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { BUILTIN_PRESETS, BUILTIN_RULES } from './builtins'
+import { BUILTIN_PRESETS, BUILTIN_REVISION, BUILTIN_RULES } from './builtins'
 import { RuleSwitcherError } from './errors'
 import type {
   PresetRecord,
@@ -50,6 +50,7 @@ const sessionSchema = z.object({
 const settingsSchema = z.object({
   seeded: z.boolean(),
   defaultPresetId: z.string().nullable(),
+  builtinVersion: z.number().int().nonnegative().optional(),
 })
 
 /** DSH storage domain declaration for the rule library and per-session selections. */
@@ -63,7 +64,7 @@ export const ruleSwitcherDomain = {
   },
   global: {
     schema: settingsSchema,
-    initial: { seeded: false, defaultPresetId: null },
+    initial: { seeded: false, defaultPresetId: null, builtinVersion: 0 },
   },
 }
 
@@ -154,6 +155,8 @@ export class RuleStore {
     const settings = this.global.get()
     if (!settings.seeded) {
       await this.seedBuiltins(settings)
+    } else if ((settings.builtinVersion ?? 1) < BUILTIN_REVISION) {
+      await this.migrateBuiltins(settings)
     }
     for (const [sessionId, record] of this.sessionsTable.entries()) {
       this.sessionCache.set(sessionId, this.canonicalRuleIds(record.ruleIds, false))
@@ -162,13 +165,74 @@ export class RuleStore {
 
   private async seedBuiltins(settings: SettingsRecord): Promise<void> {
     const now = this.now()
+    await this.writeBuiltinCatalog(now)
+    await this.global.set({ ...settings, seeded: true, builtinVersion: BUILTIN_REVISION })
+  }
+
+  private async writeBuiltinCatalog(now: number): Promise<void> {
+    for (const [ruleId, rule] of [...this.rulesTable.entries()]) {
+      if (rule.builtin) await this.rulesTable.delete(ruleId)
+    }
+    for (const [presetId, preset] of [...this.presetsTable.entries()]) {
+      if (preset.builtin) await this.presetsTable.delete(presetId)
+    }
+    const customRuleTitles = new Set(
+      [...this.rulesTable.entries()]
+        .filter(([, rule]) => !rule.builtin)
+        .map(([, rule]) => rule.title.toLowerCase()),
+    )
+    const availableRuleIds = new Set<string>()
     for (const rule of BUILTIN_RULES) {
+      if (customRuleTitles.has(rule.title.toLowerCase())) {
+        this.logger?.warn?.(`[rule-switcher] skipped built-in rule "${rule.title}" because a custom rule uses this title`)
+        continue
+      }
       await this.rulesTable.put(rule.id, { ...rule, builtin: true, createdAt: now, updatedAt: now })
+      availableRuleIds.add(rule.id)
     }
+    const customPresetNames = new Set(
+      [...this.presetsTable.entries()]
+        .filter(([, preset]) => !preset.builtin)
+        .map(([, preset]) => preset.name.toLowerCase()),
+    )
     for (const preset of BUILTIN_PRESETS) {
-      await this.presetsTable.put(preset.id, { ...preset, builtin: true, createdAt: now, updatedAt: now })
+      if (customPresetNames.has(preset.name.toLowerCase())) {
+        this.logger?.warn?.(`[rule-switcher] skipped built-in preset "${preset.name}" because a custom preset uses this name`)
+        continue
+      }
+      const ruleIds = preset.ruleIds.filter((ruleId) => availableRuleIds.has(ruleId))
+      if (ruleIds.length === 0) {
+        this.logger?.warn?.(`[rule-switcher] skipped built-in preset "${preset.name}" because none of its rules could be added`)
+        continue
+      }
+      if (ruleIds.length !== preset.ruleIds.length) {
+        this.logger?.warn?.(`[rule-switcher] built-in preset "${preset.name}" omits rules skipped by title conflicts`)
+      }
+      await this.presetsTable.put(preset.id, { ...preset, ruleIds, builtin: true, createdAt: now, updatedAt: now })
     }
-    await this.global.set({ ...settings, seeded: true })
+  }
+
+  private async migrateBuiltins(settings: SettingsRecord): Promise<void> {
+    const now = this.now()
+    await this.writeBuiltinCatalog(now)
+    const existingRuleIds = new Set(this.rulesTable.keys())
+    for (const [presetId, preset] of [...this.presetsTable.entries()]) {
+      if (preset.builtin) continue
+      const ruleIds = preset.ruleIds.filter((ruleId) => existingRuleIds.has(ruleId))
+      if (ruleIds.length !== preset.ruleIds.length) {
+        await this.presetsTable.put(presetId, { ...preset, ruleIds, updatedAt: now })
+      }
+    }
+    for (const [sessionId, session] of [...this.sessionsTable.entries()]) {
+      const ruleIds = session.ruleIds.filter((ruleId) => existingRuleIds.has(ruleId))
+      if (ruleIds.length !== session.ruleIds.length) {
+        await this.sessionsTable.put(sessionId, { ruleIds, updatedAt: now })
+      }
+    }
+    const defaultPresetId = settings.defaultPresetId !== null && this.presetsTable.get(settings.defaultPresetId) === undefined
+      ? null
+      : settings.defaultPresetId
+    await this.global.set({ ...settings, seeded: true, builtinVersion: BUILTIN_REVISION, defaultPresetId })
   }
 
   private sortedRules(): RuleRecord[] {

@@ -3,6 +3,7 @@ import type { Action, PublicPreset, PublicRule } from '../protocol'
 import { ApiError } from './api'
 import { errorText, notifyDataChanged, sendAction, useRemoteState, useT } from './state'
 import { SETTINGS_CSS } from './styles'
+import { CheckIcon } from './icons'
 import type { Translate } from './i18n'
 
 export interface SettingsProps {
@@ -165,13 +166,16 @@ function PresetForm({
                 <div className="rsw-choiceGroupLabel">{group.category}</div>
                 {group.rules.map((rule) => (
                   <label key={rule.id} className="rsw-ruleChoice">
-                    <input
-                      className="rsw-check"
-                      type="checkbox"
-                      checked={selected.has(rule.id)}
-                      disabled={pending}
-                      onChange={(event) => toggle(rule.id, event.target.checked)}
-                    />
+                    <span className="rsw-checkControl">
+                      <input
+                        className="rsw-check"
+                        type="checkbox"
+                        checked={selected.has(rule.id)}
+                        disabled={pending}
+                        onChange={(event) => toggle(rule.id, event.target.checked)}
+                      />
+                      <span className="rsw-checkGlyph" aria-hidden="true"><CheckIcon size={12} /></span>
+                    </span>
                     <span className="rsw-ruleChoiceTitle">{rule.title}</span>
                   </label>
                 ))}
@@ -509,6 +513,7 @@ export function SettingsPage({ ctx }: SettingsProps): React.ReactElement {
       <div className="rsw-head">
         <h2 ref={headingRef} tabIndex={-1} className="rsw-title">{t('nav')}</h2>
         <p className="rsw-intro">{t('intro')}</p>
+        <p className="rsw-note">{t('builtinSnapshotHint')}</p>
       </div>
       {pageError !== null && <div className="rsw-error" role="alert">{errorText(t, pageError)}</div>}
       {state === null ? (

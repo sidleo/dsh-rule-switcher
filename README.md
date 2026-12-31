@@ -14,7 +14,7 @@ It keeps your `AGENTS.md` files untouched. Use it for working style decisions th
 - Edits to a rule's text reach every live session that has the rule active, on the next model request.
 - Active rules are persisted per session and inherited by forks and subagents at creation.
 - Chinese and English interface. Built-in rule text is Chinese and fully editable.
-- Nine built-in rules and five built-in presets, all editable and restorable.
+- Fifteen built-in rules in five groups and five built-in presets, all editable and restorable.
 
 ## Install
 
@@ -88,11 +88,19 @@ The Host half exposes two same-origin routes under `/api/rule-switcher` for the 
 
 ## Built-in content
 
-Rules: 发散探索, 严格照做, 先问清楚, 直接推进, 小步验证, 严格自检, 独立判断, 结论先行, 讲解清楚.
+The shipped catalog is a snapshot of the sections of the global `AGENTS.md` that were used for this release.
 
-Presets: 发散思考, 照做执行, 快速交付, 先问后做, 讲解模式.
+| Group | Rules |
+| --- | --- |
+| 写作风格 | 写作风格与受众 |
+| 行为准则 | 核心原则, 动手前先想清楚, 目标驱动, 最小改动, 独立判断, 授权与推进 |
+| 数据与质量 | 数据口径与证据 |
+| 技能与工具 | 技能与工具使用 |
+| 输出 | 读者与必要性, 取舍, 顺序, 措辞, 对话, 交付与护栏 |
 
-The new-session default starts as **None**. All built-in content is editable and can be restored from Settings.
+The five presets are 动手前, 执行与改动, 查证, 写作表达, and 复核交付.
+
+The global `AGENTS.md` remains active in every session. Enabling the same content adds it again to the system prompt, and the built-in copy does not update when that file changes. The new-session default starts as **None**. All built-in content is editable and can be restored from Settings.
 
 ## Known limitations
 

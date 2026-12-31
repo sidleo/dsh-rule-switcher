@@ -82,7 +82,7 @@ test('apply registers the prompt section and routes, renders changes, and cleans
   actionStream.end(JSON.stringify({
     action: 'set-session-rules',
     sessionId: 'session-1',
-    ruleIds: ['builtin-diverge'],
+    ruleIds: ['builtin-writing-style'],
   }))
   const actionResponse = new FakeResponse()
   await routes.get('/api/rule-switcher/action')!.handler(
@@ -92,8 +92,8 @@ test('apply registers the prompt section and routes, renders changes, and cleans
   )
   assert.equal(actionResponse.statusCode, 200)
   const rendered = section.text({ session })
-  assert.match(rendered, /### 发散探索/)
-  assert.match(rendered, /面对开放问题/)
+  assert.match(rendered, /### 写作风格与受众/)
+  assert.match(rendered, /不用对比式框架/)
 
   const stateRequest = { method: 'GET', url: '/api/rule-switcher/state?sessionId=session-1', resume() {} }
   const stateResponse = new FakeResponse()
@@ -103,7 +103,7 @@ test('apply registers the prompt section and routes, renders changes, and cleans
     { principal: { kind: 'owner' } },
   )
   const parsed = JSON.parse(stateResponse.body)
-  assert.deepEqual(parsed.state.session.ruleIds, ['builtin-diverge'])
+  assert.deepEqual(parsed.state.session.ruleIds, ['builtin-writing-style'])
 
   const denied = new FakeResponse()
   await routes.get('/api/rule-switcher/state')!.handler(

@@ -2,6 +2,7 @@ import React from 'react'
 import type { Action, PublicRule } from '../protocol'
 import { errorText, notifyDataChanged, sendAction, useRemoteState, useT } from './state'
 import { SWITCHER_CSS } from './styles'
+import { CheckIcon, PlusIcon } from './icons'
 import type { ApiError } from './api'
 
 export type PortalComponent = React.ComponentType<{ children?: React.ReactNode }>
@@ -37,8 +38,8 @@ function groupRules(rules: PublicRule[]): RuleGroup[] {
 
 function computePosition(trigger: HTMLElement): PanelPosition {
   const rect = trigger.getBoundingClientRect()
-  const margin = 8
-  const gap = 6
+  const margin = 12
+  const gap = 4
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   const width = Math.max(0, Math.min(336, viewportWidth - margin * 2))
@@ -47,18 +48,10 @@ function computePosition(trigger: HTMLElement): PanelPosition {
   const spaceBelow = viewportHeight - rect.bottom - gap - margin
   const above = spaceAbove >= spaceBelow
   const available = Math.max(80, above ? spaceAbove : spaceBelow)
-  const maxHeight = Math.min(480, available)
+  const maxHeight = Math.min(420, available)
   return above
     ? { left, width, bottom: viewportHeight - rect.top + gap, maxHeight }
     : { left, width, top: rect.bottom + gap, maxHeight }
-}
-
-function CheckMark() {
-  return (
-    <svg className="rsw-checkMark" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3.5 8.3l2.8 2.8 6.2-6.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
 }
 
 function Chevron() {
@@ -231,12 +224,6 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
     void refresh()
   }
 
-  const closeAndFocus = (): void => {
-    setOpen(false)
-    setSaveOpen(false)
-    triggerRef.current?.focus()
-  }
-
   const cancelSave = (): void => {
     setRestoreSaveFocus(true)
     setSaveOpen(false)
@@ -314,13 +301,7 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
               maxHeight: position.maxHeight,
             }}
           >
-            <div className="rsw-panelHead">
-              <div>
-                <div className="rsw-panelTitle">{t('nav')}</div>
-                <div className="rsw-panelHint">{t('nextStep')}</div>
-              </div>
-              <button type="button" className="rsw-iconBtn" aria-label={t('close')} onClick={closeAndFocus}>×</button>
-            </div>
+            <div className="rsw-panelMaterial" aria-hidden="true" />
             {actionError !== null && <div className="rsw-error" role="alert">{errorText(t, actionError)}</div>}
             <div className="rsw-panelBody">
               {state === null ? (
@@ -348,12 +329,10 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                       className="rsw-preset"
                       aria-pressed={state.session !== undefined && activeIds.length === 0}
                       disabled={pending || state.session === undefined}
-                      onClick={() => { void apply({ action: 'apply-preset-to-session', sessionId, presetId: null }) }}
-                    >
-                      <span className="rsw-presetText">
-                        <CheckMark />
-                        <span className="rsw-presetName">{t('noRulesOption')}</span>
-                      </span>
+                        onClick={() => { void apply({ action: 'apply-preset-to-session', sessionId, presetId: null }) }}
+                      >
+                      <span className="rsw-presetName">{t('noRulesOption')}</span>
+                      <span className="rsw-presetCheck" aria-hidden="true"><CheckIcon /></span>
                     </button>
                     {state.presets.map((preset) => (
                       <button
@@ -362,34 +341,36 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                         className="rsw-preset"
                         aria-pressed={currentPreset === preset.id}
                         disabled={pending || state.session === undefined}
+                        title={preset.name}
                         onClick={() => { void apply({ action: 'apply-preset-to-session', sessionId, presetId: preset.id }) }}
                       >
-                        <span className="rsw-presetText">
-                          <CheckMark />
-                          <span className="rsw-presetName">{preset.name}</span>
-                        </span>
+                        <span className="rsw-presetName">{preset.name}</span>
                         <span className="rsw-presetCount">{t('ruleCountShort', { count: preset.ruleIds.length })}</span>
+                        <span className="rsw-presetCheck" aria-hidden="true"><CheckIcon /></span>
                       </button>
                     ))}
                   </section>
+                  <div className="rsw-separator" aria-hidden="true" />
                   <section aria-labelledby={`${panelId}-rules`}>
                     <div id={`${panelId}-rules`} className="rsw-sectionHead">{t('sectionRules')}</div>
                     {state.rules.length === 0 ? (
                       <div className="rsw-empty">{t('noRules')} {t('noRulesManageHint')}</div>
                     ) : groups.map((group) => (
-                      <div key={group.category}>
+                      <div key={group.category} className="rsw-group">
                         <div className="rsw-groupTitle">{group.category}</div>
                         {group.rules.map((rule) => (
-                          <label key={rule.id} className="rsw-ruleRow">
+                          <label key={rule.id} className="rsw-ruleRow" title={rule.title}>
+                            <span className="rsw-checkControl">
+                              <input
+                                className="rsw-check"
+                                type="checkbox"
+                                checked={activeSet.has(rule.id)}
+                                disabled={pending || state.session === undefined}
+                                onChange={(event) => { void toggleRule(rule.id, event.target.checked) }}
+                              />
+                              <span className="rsw-checkGlyph" aria-hidden="true"><CheckIcon size={12} /></span>
+                            </span>
                             <span className="rsw-ruleRowTitle">{rule.title}</span>
-                            <input
-                              className="rsw-check"
-                              type="checkbox"
-                              checked={activeSet.has(rule.id)}
-                              disabled={pending || state.session === undefined}
-                              aria-label={rule.title}
-                              onChange={(event) => { void toggleRule(rule.id, event.target.checked) }}
-                            />
                           </label>
                         ))}
                       </div>
@@ -400,10 +381,11 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
             </div>
             {state !== null && state.session !== undefined && (
               <div className="rsw-panelFoot">
+                <div className="rsw-panelHint">{t('nextStep')}</div>
                 {saveOpen ? (
                   <form className="rsw-saveForm" onSubmit={(event) => { void savePreset(event) }}>
                     <input
-                      className="rsw-input"
+                      className="rsw-menuInput"
                       autoFocus
                       value={saveName}
                       maxLength={60}
@@ -413,7 +395,7 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                       onChange={(event) => setSaveName(event.target.value)}
                     />
                     <div className="rsw-saveActions">
-                      <button type="button" className="rsw-btn rsw-btnSmall" disabled={pending} onClick={cancelSave}>{t('cancel')}</button>
+                      <button type="button" className="rsw-btn rsw-btnSmall rsw-btnGhost" disabled={pending} onClick={cancelSave}>{t('cancel')}</button>
                       <button type="submit" className="rsw-btn rsw-btnSmall rsw-btnPrimary" disabled={pending || saveName.trim().length === 0}>{pending ? t('saving') : t('save')}</button>
                     </div>
                   </form>
@@ -421,11 +403,12 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                   <button
                     ref={saveButtonRef}
                     type="button"
-                    className="rsw-btn rsw-btnBlock"
+                    className="rsw-menuAction"
                     disabled={pending || activeIds.length === 0}
                     onClick={() => { setSaveOpen(true); setActionError(null); setRestoreSaveFocus(false) }}
                   >
-                    {t('saveAsPreset')}
+                    <span className="rsw-menuActionIcon" aria-hidden="true"><PlusIcon /></span>
+                    <span>{t('saveAsPreset')}</span>
                   </button>
                 )}
               </div>
