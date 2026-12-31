@@ -1,0 +1,5 @@
+# Rule Switcher bundle row. The Host half owns the rule library, prompt section and routes.
+# The Client half is loaded from package.json `dsh.client` and registers the composer chip and settings page.
+- insert:
+    - id: dsh-rule-switcher
+      name: '@sidleo3/dsh-rule-switcher'

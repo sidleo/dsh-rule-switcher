@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rule Switcher",
+    "description": "Switch a composable set of working rules for the current session from the composer. Active rules enter the system prompt and changes apply on the next model step. Manage rules, presets, and new-session defaults in Settings."
+  }
+}
