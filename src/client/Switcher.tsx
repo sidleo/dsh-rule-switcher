@@ -236,11 +236,14 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
   const activePreset = currentPreset === null || currentPreset === undefined || state === null
     ? undefined
     : state.presets.find((preset) => preset.id === currentPreset)
+  const allActive = state !== null && state.rules.length > 0 && activeIds.length === state.rules.length
   const stateLabel = activePreset !== undefined
     ? activePreset.name
-    : activeIds.length > 0
-      ? t('ruleCount', { count: activeIds.length })
-      : t('navShort')
+    : allActive
+      ? t('allRulesOption')
+      : activeIds.length > 0
+        ? t('ruleCount', { count: activeIds.length })
+        : t('navShort')
   const groups = state === null ? [] : groupRules(state.rules)
 
   if (error?.code === 'forbidden') return null
@@ -332,6 +335,18 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                         onClick={() => { void apply({ action: 'apply-preset-to-session', sessionId, presetId: null }) }}
                       >
                       <span className="rsw-presetName">{t('noRulesOption')}</span>
+                      <span className="rsw-presetCheck" aria-hidden="true"><CheckIcon /></span>
+                    </button>
+                    <button
+                      type="button"
+                      className="rsw-preset"
+                      aria-pressed={allActive}
+                      disabled={pending || state.session === undefined || state.rules.length === 0}
+                      title={t('allRulesOption')}
+                      onClick={() => { void apply({ action: 'set-session-rules', sessionId, ruleIds: state.rules.map((rule) => rule.id) }) }}
+                    >
+                      <span className="rsw-presetName">{t('allRulesOption')}</span>
+                      <span className="rsw-presetCount">{t('ruleCountShort', { count: state.rules.length })}</span>
                       <span className="rsw-presetCheck" aria-hidden="true"><CheckIcon /></span>
                     </button>
                     {state.presets.map((preset) => (

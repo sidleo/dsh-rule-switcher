@@ -42,9 +42,10 @@ The rule chip sits in the composer tool row after the agent preset control.
 
 - With no rules active it shows **Rules**.
 - With a rule set that matches a preset it shows the preset name.
+- With every rule active and no matching preset it shows **All rules**.
 - With an ad hoc set it shows the number of active rules, such as **3 rules**.
 
-Open the chip to see every preset and every rule. Use **No rules**, choose a preset, or turn individual rules on and off. The panel states that changes apply on the next request.
+Open the chip to see every preset and every rule. Use **No rules**, **All rules**, choose a preset, or turn individual rules on and off. **All rules** turns on every rule currently in the library, including custom rules, and a rule added later stays off until you choose it again. The panel states that changes apply on the next request.
 
 **Save as preset** asks for a name and saves the current rule set. Preset names and rule titles must be unique.
 
