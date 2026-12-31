@@ -215,6 +215,26 @@ test('a failed session write rolls back the in-memory selection', async () => {
   await store.flush()
 })
 
+test('public state arrays are copies and cannot mutate stored records', async () => {
+  const { store } = await createStore()
+  const session: SessionInfo = { id: 'session-copy' }
+  await store.setSessionRules(session, ['builtin-diverge'])
+  const first = store.getState(session)
+  assert.ok(first.session)
+  first.session.ruleIds.push('builtin-explain')
+  first.rules[0]!.title = 'mutated'
+  const explore = first.presets.find((preset) => preset.id === 'builtin-explore')
+  assert.ok(explore)
+  explore.name = 'mutated'
+  explore.ruleIds.push('builtin-explain')
+  const second = store.getState(session)
+  assert.deepEqual(second.session?.ruleIds, ['builtin-diverge'])
+  assert.equal(second.rules[0]?.title, '发散探索')
+  const intact = second.presets.find((preset) => preset.id === 'builtin-explore')
+  assert.equal(intact?.name, '发散思考')
+  assert.deepEqual(intact?.ruleIds, ['builtin-diverge', 'builtin-judge'])
+})
+
 test('sessions and settings survive reopening the same domain', async () => {
   const { store, domain } = await createStore()
   await store.setDefault('builtin-explain')
