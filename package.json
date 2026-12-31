@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Rule Switcher for DeepSeek Harness: switch a composable set of working rules for the current session. Active rules enter the system prompt and changes apply on the next model step.",
   "license": "MIT",
+  "homepage": "https://github.com/sidleo/dsh-rule-switcher#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sidleo/dsh-rule-switcher.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sidleo/dsh-rule-switcher/issues"
+  },
   "type": "module",
   "main": "lib/index.js",
   "icon": "./icon.svg",
