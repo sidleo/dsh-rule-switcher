@@ -47,6 +47,8 @@ The rule chip sits in the composer tool row after the agent preset control.
 
 Open the chip to see every preset and every rule. Use **No rules**, **All rules**, choose a preset, or turn individual rules on and off. **All rules** turns on every rule currently in the library, including custom rules, and a rule added later stays off until you choose it again. The panel states that changes apply on the next request.
 
+Hover a rule to preview its full text. Long previews scroll.
+
 **Save as preset** asks for a name and saves the current rule set. Preset names and rule titles must be unique.
 
 ### Manage rules and presets

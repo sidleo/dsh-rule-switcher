@@ -400,6 +400,62 @@ body[data-ds-dark-theme] .rsw-panel {
   line-height: 1.55;
   color: var(--dsw-alias-label-secondary);
 }
+.rsw-preview {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  position: fixed;
+  z-index: 1101;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: min(420px, calc(100vh - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-panel);
+  font-size: 13px;
+  line-height: 20px;
+  opacity: 1;
+  transition: opacity 120ms ease;
+  position-area: inline-end span-block-end;
+  inset-block: 0 8px;
+  inset-inline: 8px 8px;
+  position-try-fallbacks: flip-inline, --rsw-preview-low, --rsw-preview-low flip-inline, --rsw-preview-below, --rsw-preview-above, --rsw-preview-held;
+}
+@starting-style {
+  .rsw-preview { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rsw-preview { transition: none; }
+}
+@position-try --rsw-preview-low {
+  position-area: inline-end span-all;
+  align-self: end;
+}
+@position-try --rsw-preview-below {
+  position-area: block-end span-inline-end;
+  inset: 8px 8px 8px 0;
+}
+@position-try --rsw-preview-above {
+  position-area: block-start span-inline-end;
+  inset: 8px 8px 8px 0;
+}
+@position-try --rsw-preview-held {
+  position-area: span-all;
+  justify-self: end;
+  align-self: end;
+}
+.rsw-previewTitle {
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.rsw-previewBody {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
 `
 
 const SETTINGS_ONLY_CSS = `

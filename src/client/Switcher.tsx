@@ -5,6 +5,10 @@ import { SWITCHER_CSS } from './styles'
 import { CheckIcon, PlusIcon } from './icons'
 import type { ApiError } from './api'
 
+// The hide delay lets the pointer cross the gap from a rule row into its preview card.
+const PREVIEW_DELAY_MS = 350
+const PREVIEW_HIDE_DELAY_MS = 200
+
 export type PortalComponent = React.ComponentType<{ children?: React.ReactNode }>
 
 export interface SwitcherProps {
@@ -78,6 +82,13 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
   const [saveOpen, setSaveOpen] = React.useState(false)
   const [saveName, setSaveName] = React.useState('')
   const [restoreSaveFocus, setRestoreSaveFocus] = React.useState(false)
+  const [hoverPreviewId, setHoverPreviewId] = React.useState<string | null>(null)
+  const [focusPreviewId, setFocusPreviewId] = React.useState<string | null>(null)
+  const previewShowTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const previewHideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const previewCardRef = React.useRef<HTMLDivElement | null>(null)
+  const previewId = `${panelId}-preview`
+  const previewAnchorName = `--rsw-preview-${panelId.replace(/[^\w-]/g, '')}`
 
   React.useEffect(() => {
     setOpen(false)
@@ -86,6 +97,24 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
     setActionError(null)
     setRestoreSaveFocus(false)
   }, [sessionId])
+
+  React.useEffect(() => {
+    if (previewShowTimer.current !== null) {
+      clearTimeout(previewShowTimer.current)
+      previewShowTimer.current = null
+    }
+    if (previewHideTimer.current !== null) {
+      clearTimeout(previewHideTimer.current)
+      previewHideTimer.current = null
+    }
+    setHoverPreviewId(null)
+    setFocusPreviewId(null)
+  }, [open, sessionId])
+
+  React.useEffect(() => () => {
+    if (previewShowTimer.current !== null) clearTimeout(previewShowTimer.current)
+    if (previewHideTimer.current !== null) clearTimeout(previewHideTimer.current)
+  }, [])
 
   React.useEffect(() => {
     const onFocus = (): void => { void refresh() }
@@ -141,6 +170,7 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
       if (target === null) return
       if (panelRef.current?.contains(target) === true) return
       if (triggerRef.current?.contains(target) === true) return
+      if (previewCardRef.current?.contains(target) === true) return
       setOpen(false)
       setSaveOpen(false)
     }
@@ -246,6 +276,54 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
         : t('navShort')
   const groups = state === null ? [] : groupRules(state.rules)
 
+  const previewRuleId = hoverPreviewId ?? focusPreviewId
+  const previewRule = previewRuleId !== null && state !== null
+    ? state.rules.find((rule) => rule.id === previewRuleId)
+    : undefined
+
+  const cancelPreviewHide = (): void => {
+    if (previewHideTimer.current === null) return
+    clearTimeout(previewHideTimer.current)
+    previewHideTimer.current = null
+  }
+
+  const showPreviewOnHover = (ruleId: string): void => {
+    cancelPreviewHide()
+    if (previewShowTimer.current !== null) {
+      clearTimeout(previewShowTimer.current)
+      previewShowTimer.current = null
+    }
+    if (hoverPreviewId !== null) {
+      setHoverPreviewId(ruleId)
+      return
+    }
+    previewShowTimer.current = setTimeout(() => {
+      previewShowTimer.current = null
+      setHoverPreviewId(ruleId)
+    }, PREVIEW_DELAY_MS)
+  }
+
+  const schedulePreviewHide = (): void => {
+    if (previewShowTimer.current !== null) {
+      clearTimeout(previewShowTimer.current)
+      previewShowTimer.current = null
+    }
+    cancelPreviewHide()
+    previewHideTimer.current = setTimeout(() => {
+      previewHideTimer.current = null
+      setHoverPreviewId(null)
+    }, PREVIEW_HIDE_DELAY_MS)
+  }
+
+  const clearPreviewHover = (): void => {
+    if (previewShowTimer.current !== null) {
+      clearTimeout(previewShowTimer.current)
+      previewShowTimer.current = null
+    }
+    cancelPreviewHide()
+    setHoverPreviewId(null)
+  }
+
   if (error?.code === 'forbidden') return null
 
   const toggleRule = async (ruleId: string, checked: boolean): Promise<void> => {
@@ -306,7 +384,7 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
           >
             <div className="rsw-panelMaterial" aria-hidden="true" />
             {actionError !== null && <div className="rsw-error" role="alert">{errorText(t, actionError)}</div>}
-            <div className="rsw-panelBody">
+            <div className="rsw-panelBody" onScroll={clearPreviewHover}>
               {state === null ? (
                 loading ? (
                   <div className="rsw-empty">{t('loading')}</div>
@@ -374,13 +452,32 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
                       <div key={group.category} className="rsw-group">
                         <div className="rsw-groupTitle">{group.category}</div>
                         {group.rules.map((rule) => (
-                          <label key={rule.id} className="rsw-ruleRow" title={rule.title}>
+                          <label
+                            key={rule.id}
+                            className="rsw-ruleRow"
+                            style={previewRuleId === rule.id ? ({ anchorName: previewAnchorName } as React.CSSProperties) : undefined}
+                            onPointerEnter={(event) => {
+                              if (event.pointerType === 'touch') return
+                              showPreviewOnHover(rule.id)
+                            }}
+                            onPointerLeave={schedulePreviewHide}
+                            onFocus={(event) => {
+                              if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
+                                setFocusPreviewId(rule.id)
+                              }
+                            }}
+                            onBlur={(event) => {
+                              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+                              setFocusPreviewId((current) => (current === rule.id ? null : current))
+                            }}
+                          >
                             <span className="rsw-checkControl">
                               <input
                                 className="rsw-check"
                                 type="checkbox"
                                 checked={activeSet.has(rule.id)}
                                 disabled={pending || state.session === undefined}
+                                aria-describedby={previewRuleId === rule.id ? previewId : undefined}
                                 onChange={(event) => { void toggleRule(rule.id, event.target.checked) }}
                               />
                               <span className="rsw-checkGlyph" aria-hidden="true"><CheckIcon size={12} /></span>
@@ -429,6 +526,20 @@ export function Switcher({ ctx, sessionId, useDocumentPortal }: SwitcherProps) {
               </div>
             )}
           </div>
+          {previewRule !== undefined && (
+            <div
+              ref={previewCardRef}
+              id={previewId}
+              className="rsw-preview"
+              role="tooltip"
+              style={{ positionAnchor: previewAnchorName } as React.CSSProperties}
+              onPointerEnter={cancelPreviewHide}
+              onPointerLeave={schedulePreviewHide}
+            >
+              <div className="rsw-previewTitle">{previewRule.title}</div>
+              <div className="rsw-previewBody">{previewRule.body}</div>
+            </div>
+          )}
         </Portal>
       )}
     </>
